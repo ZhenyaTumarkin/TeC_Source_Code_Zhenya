@@ -14,7 +14,8 @@ function[DT]=Surface_Temperature_Snow(Ts,dt,Ta,ea,Latm,SvF,Pre,...
     Pr_liq,Pr_sno,rs_sunH,rs_sunL,rs_shdH,rs_shdL,d_leaf_H,d_leaf_L,r_litter,r_soil,b_soil,alp_soil,...
     Tstm1,G,Tdpsnowtm1,lan_sno,...
     zatm,disp_h,zom,zoh,zom_under,disp_h_H,zom_H,disp_h_L,zom_L,Ws,In_Litter,alp_litter,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,...
-    Tdew,t_slstm1,SWEtm1,Dtm1,rostm1,SP_wctm1,In_SWEtm1,fpr,Vavail,Vavail_plant_H,Vavail_plant_L,WAT_avail,ICEtm1,OPT_VegSnow,min_SPD,TsV,hSTL)
+    Tdew,t_slstm1,SWEtm1,Dtm1,rostm1,SP_wctm1,In_SWEtm1,fpr,Vavail,Vavail_plant_H,Vavail_plant_L,WAT_avail,ICEtm1,OPT_VegSnow,min_SPD,TsV,hSTL,...
+    Gsno_max,Ticetm1)
 %%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%
 [ra]=Aerodynamic_Resistence(Ta,Ts,Pre,zatm,disp_h,zom,zoh,Ws,ea);
@@ -44,25 +45,35 @@ else
 end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% Heat Fluxes
+
+
+
 [H,QE,Qv,T_H,T_L,EIn_H,EIn_L,EG,ESN,ESN_In]=Heat_fluxes(dt,...
     Ta,Ts,ea,Pre,Csno,Crock,Curb,Cwat,Cbare,Cice,Cicew,Csnow,CLitter,Cdeb,...
     dw_L,dw_H,dw_SNO,Ccrown,FsunH,FshdH,...
     FsunL,FshdL,LAI_H,LAI_L,SAI_H,SAI_L,...
     In_H,In_L,In_urb,In_rock,SWE,In_SWE,...
     Pr_liq,Pr_sno,ra,rs_sunH,rs_sunL,rs_shdH,rs_shdL,rb_H,rb_L,rap_H,rap_L,r_litter,...
-    r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WAT_avail,ICEtm1,In_Litter,alp_litter);
+    r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WAT_avail,ICEtm1,In_Litter,alp_litter,false);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%apply heat lims on H
+% H_max=Gsno_max;
+% H= sign(H)*min([abs(H),abs(H_max)]);
+% QE= sign(QE)*min([abs(QE),abs(H_max)]);
 
 %%% Heat Flux through the snow
 if (Dtm1) > min_SPD
 
     [TsF]=Snowpacks_2layers(dt,...
         Ta,Ts,Tstm1,Tdpsnowtm1,Tdew,Ws,t_slstm1,SWEtm1,Dtm1,rostm1,SP_wctm1,In_SWEtm1,In_max_SWE,dw_SNO,...
-        Pr_liq,Pr_sno,ESN,ESN_In,Rnet,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,lan_sno,min_SPD,hSTL);
+        Pr_liq,Pr_sno,ESN,ESN_In,Rnet,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,lan_sno,min_SPD,hSTL,Gsno_max,Ticetm1);
 
     %%%%%%% Difference Temperature
-    DT = TsF -Ts ;
+    DT = TsF -Ts;
+
+
 else
     %%%% Snow cover not deep enough to compute the temperature profile.
     %%%%
@@ -71,7 +82,7 @@ else
     %%%% Snowpacks
     [TsF]=Snowpacks(dt,...
         Ta,Ts,Tstm1,Tdew,Ws,t_slstm1,SWEtm1,Dtm1,rostm1,SP_wctm1,In_SWEtm1,In_max_SWE,dw_SNO,...
-        Pr_liq,Pr_sno,ESN,ESN_In,Rnet,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2);
+        Pr_liq,Pr_sno,ESN,ESN_In,Rnet,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,Gsno_max,Ticetm1,ICEtm1);
     %%%%%%% Difference Temperature
     DT = TsF -Ts;
 end

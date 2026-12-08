@@ -11,12 +11,12 @@ function[H,QE,Qv,T_H,T_L,EIn_H,EIn_L,EG,ESN,ESN_In,EWAT,ELitter,EICE,EIn_urb,EIn
     FsunL,FshdL,LAI_H,LAI_L,SAI_H,SAI_L,...
     In_H,In_L,In_urb,In_rock,SWE,In_SWE,...
     Pr_liq,Pr_sno,ra,rs_sunH,rs_sunL,rs_shdH,rs_shdL,rb_H,rb_L,rap_H,rap_L,r_litter,...
-    r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WAT_avail,ICE_avail,In_Litter,alp_litter) 
+    r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WAT_avail,ICE_avail,In_Litter,alp_litter,vocal) 
 %%%INPUTS
 %dt time step [s]
 dth = dt/3600; %% [h] 
-%Ta = %% air temperature [°C] -- 
-%Ts =  ; %% surface temperature [°C] --- 
+%Ta = %% air temperature [ï¿½C] -- 
+%Ts =  ; %% surface temperature [ï¿½C] --- 
 %ea = %% vapor pressure [Pa]  --- 
 %Pre = %pressure [hPa - mbar] --- 
 Pre = Pre*100; %pressure [Pa] --- 
@@ -126,6 +126,12 @@ H = sum(Ccrown.*H_Hsun)+ sum(Ccrown.*H_Hshd) + ...
     H_ice*Cice*(1 - (1-Cicew)*Cwat)*(1-Cdeb) + ... 
     (sum(Ccrown.*(LAI_H+SAI_H))*dw_SNO + (1 - sum(Ccrown)- (1-Csnow)*Cwat))*H_sno_free+...
     sum(Ccrown.*H_sno_Undveg);  %[W/m^2] -- Sensible Heat
+
+
+% if Csno==1
+% H_max=(Tsno-Ta)*2092*SWE/dt;
+% H=sign(H)*min([abs(H_max) abs(H)]);
+% end
 %%%%%%%%%%%%%%
 %%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

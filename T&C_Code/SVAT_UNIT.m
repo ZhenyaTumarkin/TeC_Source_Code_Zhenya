@@ -245,19 +245,44 @@ if Csno == 1
             Gn= sign(Gn)*min([abs(Gn),abs(Gice_max)]);
 
         else
+            % if SNDtm1<=min_SPD
+            %     Gsno = lan_sno*(Tstm1-Ticetm1(1))/(SNDtm1+0.001); %%% [W m-2]
+            %     Gsno_max =2093*(SWEtm1+In_SWEtm1)*(Tstm1-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
+            %     Gice_max =2093*(ICEtm1)*(Tstm1-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
+            %     Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
+            % else
+            %     ms_sno=length(Tdpsnowtm1);
+            %     Gsno = lan_sno*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/(SNDtm1+0.001); %%% [W m-2]
+            %     Gsno_max =2093*(SWEtm1+In_SWEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
+            %     Gice_max =2093*(ICEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
+            %     Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
+
+
+
             if SNDtm1<=min_SPD
-                Gsno = lan_sno*(Tstm1-Ticetm1(1))/(SNDtm1+0.001); %%% [W m-2]
+                Gsno = lan_sno*(Tstm1-Ticetm1(1))/max([SNDtm1, 0.01]); %%% [W m-2]
                 Gsno_max =2093*(SWEtm1+In_SWEtm1)*(Tstm1-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
                 Gice_max =2093*(ICEtm1)*(Tstm1-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
-                Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
+            %     Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
+            % else
+            %     ms_sno=length(Tdpsnowtm1);
+            %     Gsno = lan_sno*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/max([SNDtm1, 0.01]); %%% [W m-2]
+            %     Gsno_max =2093*(SWEtm1+In_SWEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
+            %     Gice_max =2093*(ICEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
+            % %     Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
+          
+
             else
                 ms_sno=length(Tdpsnowtm1);
-                Gsno = lan_sno*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/(SNDtm1+0.001); %%% [W m-2]
-                Gsno_max =2093*(SWEtm1+In_SWEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
+                Zs_sno= [0 exp([linspace(log(1000*hSTL),log(1000*SNDtm1),ms_sno)])]; 
+                hs_sno=diff(Zs_sno);
+                Gsno = lan_sno*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/[hs_sno(end)]; %%% [W m-2]
+                Gsno_max =2093*(hs_sno(end)/SNDtm1 * SWEtm1 +In_SWEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
                 Gice_max =2093*(ICEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
-                Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
+                % Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
             end
             %%% Snow over ice
+         
             G = Gsno ;
         end
         %Tdamp = Tdamptm1;
@@ -323,7 +348,7 @@ if Csno == 1
     end
     %%%%%
     for rr=1:2
-      [Ts,~,exitflag]=fzero(@Surface_Temperature_Snow,Tstm0,Opt_ST,dt,Ta,ea,Latm,SvF,Pre,...
+      [Ts_bal,~,exitflag]=fzero(@Surface_Temperature_Snow,Tstm0,Opt_ST,dt,Ta,ea,Latm,SvF,Pre,...
         Csno,Crock,Curb,Cbare,Ccrown,Cwat,Cice,Cfol_H,...
         hc_H,hc_L,SNDtm1,ydepth,ICE_Dtm1,Cdeb,LAI_H,LAI_L,(SAI_H+LAIdead_H),(SAI_L+LAIdead_L),...
         RabsbSun_vegH,RabsbShd_vegH,Rabsb_soiH,...
@@ -335,8 +360,29 @@ if Csno == 1
         Pr_liq,Pr_sno,rs_sunH,rs_sunL,rs_shdH,rs_shdL,d_leaf_H,d_leaf_L,r_litter,r_soil,b_soil,alp_soil,...
         Tstm1,G,Tdpsnowtm1,lan_sno,...
         zatm,disp_h,zom,zoh,zom_under,disp_h_H,zom_H,disp_h_L,zom_L,Ws,In_Littertm1,alp_litter,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,...
-        Tdew,t_slstm1,SWEtm1,SNDtm1,rostm1,SP_wctm1,In_SWEtm1,fpr,Vavail,Vavail_plant_H,Vavail_plant_L,WATtm1,ICEtm1,OPT_VegSnow,min_SPD,TsV,hSTL);
+        Tdew,t_slstm1,SWEtm1,SNDtm1,rostm1,SP_wctm1,In_SWEtm1,fpr,Vavail,Vavail_plant_H,Vavail_plant_L,WATtm1,ICEtm1,OPT_VegSnow,min_SPD,...
+        TsV,hSTL,Gsno_max,Ticetm1);
 
+
+
+        %%%%% now add buffering term to Ts
+        % I=10;
+        % w = I / (I + max(SWEtm1, 0));
+        % Ts = (1-w)*Ts_bal + w*Tstm1;
+
+        % dT = Ts_bal - Tstm1;
+
+        % I = 5;          % °C: scale of the proposed change
+        % beta = 10;       % maximum added inertia, relative to snow's own inertia
+        % SWE0 = 10;      % same units as SWEtm1: thin-snow scale
+
+        % thin = SWE0 / (SWE0 + max(SWEtm1, 0));
+        % inertia = beta * thin * (abs(dT)/(abs(dT)+I));
+
+        % Ts = Tstm1 + dT / (1 + inertia);
+
+
+        Ts=Ts_bal;
        if exitflag>0
           break
        else
@@ -562,7 +608,7 @@ if T2_flag==1
         FsunL,FshdL,LAI_H,LAI_L,(SAI_H+LAIdead_H),(SAI_L+LAIdead_L),...
         In_Htm1,In_Ltm1,In_urbtm1,In_rocktm1,SWEtm1,In_SWEtm1,...
         Pr_liq,Pr_sno,ra,rs_sunH,rs_sunL,rs_shdH,rs_shdL,rb_H,rb_L,rap_H,rap_L,r_litter,...
-        r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WATtm1,ICEtm1,In_Littertm1,alp_litter);
+        r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WATtm1,ICEtm1,In_Littertm1,alp_litter,true);
     H=H+H_under; 
     QE=QE+QE_under; 
     Qv=Qv+Qv_under; 
@@ -573,7 +619,7 @@ else
         FsunL,FshdL,LAI_H,LAI_L,(SAI_H+LAIdead_H),(SAI_L+LAIdead_L),...
         In_Htm1,In_Ltm1,In_urbtm1,In_rocktm1,SWEtm1,In_SWEtm1,...
         Pr_liq,Pr_sno,ra,rs_sunH,rs_sunL,rs_shdH,rs_shdL,rb_H,rb_L,rap_H,rap_L,r_litter,...
-        r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WATtm1,ICEtm1,In_Littertm1,alp_litter);
+        r_soil,b_soil,alp_soil,Vavail,Vavail_plant_H,Vavail_plant_L,WATtm1,ICEtm1,In_Littertm1,alp_litter,true);
 end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -618,7 +664,11 @@ if not(Csno == 1 || Cice == 1)
 end
 %%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 if Csno == 1
+    % lan_sno =  0.023 + (7.75*1e-5*rostm1 + 1.105*1e-6*rostm1.^2).*(2.29-0.023); %%  [W/m K ] Thermal conductivity snow
+    % Gsno = lan_sno*(Ts-Ticetm1(1))/max([SNDtm1, 0.001]); %%% [W m-2]
+    % G = Gsno ;
     %%%%%
     if SNDtm1 > min_SPD
 
@@ -626,14 +676,14 @@ if Csno == 1
 
         [TsF,Tdpsnow,SWE,SND,ros,In_SWE,SP_wc,WR_SP,U_SWE,NIn_SWE,dQ,Qfm,t_sls,Smelt,Gres,dTres]=Snowpacks_2layers(dt,...
             Ta,Ts,Tstm1,Tdpsnowtm1,Tdew,Ws,t_slstm1,SWEtm1,SNDtm1,rostm1,SP_wctm1,In_SWEtm1,In_max_SWE,dw_SNO,...
-            Pr_liq,Pr_sno,ESN,ESN_In,Rn,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,lan_sno,min_SPD,hSTL); 
+            Pr_liq,Pr_sno,ESN,ESN_In,Rn,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,lan_sno,min_SPD,hSTL,Gsno_max,Ticetm1); 
 
     else
         %%%% Snow cover not deep enough to compute the temperature profile.
         %%%%
         [TsF,SWE,SND,ros,In_SWE,SP_wc,WR_SP,U_SWE,NIn_SWE,dQ,Qfm,t_sls,Smelt,Gres]=Snowpacks(dt,...
             Ta,Ts,Tstm1,Tdew,Ws,t_slstm1,SWEtm1,SNDtm1,rostm1,SP_wctm1,In_SWEtm1,In_max_SWE,dw_SNO,...
-            Pr_liq,Pr_sno,ESN,ESN_In,Rn,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2);
+            Pr_liq,Pr_sno,ESN,ESN_In,Rn,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,Gsno_max,Ticetm1,ICEtm1);
         Tdpsnow=0*Tdpsnowtm1;
     end
 

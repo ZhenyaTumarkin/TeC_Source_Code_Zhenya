@@ -4,14 +4,16 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 function[TsF,SWE,D,ros,In_SWE,SP_wc,WR_SP,U_SWE,NIn_SWE,dQ,Qfm,t_sls,Sm,dQ2]=Snowpacks(dt,...
     Ta,Ts,Tstm1,Tdew,Ws,t_slstm1,SWEtm1,Dtm1,rostm1,SP_wctm1,In_SWEtm1,In_max_SWE,dw_SNO,...
-    Pr_liq,Pr_sno,ESN,ESN_In,Rn,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2)
-%%%INPUTS
+    Pr_liq,Pr_sno,ESN,ESN_In,Rn,H,QE,G,Qv,Csnow,Ccrown,Cwat,Cfol_H,fpr,Pr_sno_day,Th_Pr_sno,ros_max1,ros_max2,Gsno_max,Ticetm1,ICEtm1)
+% G=-5;
+
+    %%%INPUTS
 %dt time step [s]
 dth = dt/3600; %% [h]
-%Ta = %% air temperature [°C] --
-%Ts =  ; %% surface temperature [°C] --- before the computation
-%Tstm1 =  ; %% surface temperature [°C] previous step
-%Tdew [°C] dew point temperature
+%Ta = %% air temperature [ï¿½C] --
+%Ts =  ; %% surface temperature [ï¿½C] --- before the computation
+%Tstm1 =  ; %% surface temperature [ï¿½C] previous step
+%Tdew [ï¿½C] dew point temperature
 %Ws; %% [m/s] wind speed  ---
 %t_slstm1 % time since last snowfall [s]
 %SWEtm1 [mm]
@@ -33,7 +35,7 @@ dth = dt/3600; %% [h]
 %Csno
 %fpr = frequency of precipitation in dt [0-1]
 %%% OUTPUTS
-%TsF =  ; %% surface temperature [°C] --- After the computation
+%TsF =  ; %% surface temperature [ï¿½C] --- After the computation
 %In_SWE =
 %U_SWE =
 %SWE %% [mm]
@@ -48,6 +50,7 @@ dth = dt/3600; %% [h]
 %%%%%%%%%%%%%
 %%REFERENCES (Bras, 1990) (Williams and Tarboton 1999)
 %%% PARAMETERS
+
 ci = 2093; %%% [J/Kg K] specific heat ice
 row = 1000; % water density [kg/m^3]
 Lf= 1000*333.7; %% [J/Kg] %% Latent heat melt/freezing
@@ -72,24 +75,40 @@ SWE = SWEtm1 + (Pr_sno*(1-(1-Csnow)*Cwat)- NIn_SWE + U_SWE) - ESN*dth;  %%% [mm]
 f_sp_wc_involved = 5./SWE ; f_sp_wc_involved(f_sp_wc_involved>1)=1;
 SP_wc_L = f_sp_wc_involved*SP_wctm1*(Tstm1 >= -0.01); %%% Snowpack Liquid in the snowpack [mm]
 SP_wc_F = f_sp_wc_involved*SP_wctm1*(Tstm1 < -0.01); %%% Snowpack Frozen in the snowpack [mm]
+
+
+%%%%%RECOMPUTE G, with guessed Ts
+% lan_sno =  0.023 + (7.75*1e-5*rostm1 + 1.105*1e-6*rostm1.^2).*(2.29-0.023); %%  [W/m K ] Thermal conductivity snow
+% Gsno = lan_sno*(Ts-Ticetm1(1))/max([Dtm1, 0.001]); %%% [W m-2]
+% G = Gsno ;
+
+
+
+
+% Gsno_max=SWE*(Tstm1*2092 + Lf)/dt;
 if SWE <= 0
     SWE = 0;
     Qfm = 0;
     dQ = Rn + Qv + Qfm - H - QE -G;   % [W/m^2]  Variation Heat in the Snowpack
-    TsF = 0;
+    TsF = Tstm1;
     Sm1 = 0; Sm2 =0 ;
     dQ2 = dQ; 
 else
     %%%%%%%%%%
-    SWEeb= max(0.1,SWE+In_SWE); %%%[mm] Minumum snow-pack layer to compute energy budget temperature variations  
+    SWEeb= max(10,SWE+In_SWE); %%%[mm] Minumum snow-pack layer to compute energy budget temperature variations  
     SWEeb= min(2000,SWEeb); %%%[mm]  Maximum Snow for computing energy budget (no more than 2m)
     %SWEeb=SWE+In_SWE;
     %%%% ENERGY BALANCE
+    C_add = 1.0e5;
+    Q_inertia = C_add * (Ts - Tstm1) / dt;  % W/m^2
     Qfm = (Ts < -0.01)*(row*(SP_wc_L/1000)*Lf/dt) - (Ts >= -0.01)*(row*(SP_wc_F/1000)*Lf/dt); %%% [W/m^2]  %% Freezing/Melting Water in the snowpack
-    dQ = Rn + Qv + Qfm - H - QE -G;   % [W/m^2]  Variation Heat in the Snowpack
-    dTs = (1000*dQ*dt)/(ci*(SWEeb)*row); %% Variation temperature in the snowpack [°C]
-    TsF = Tstm1 + dTs ; %%  Temperature Snowpack [°C]
-    Qcc =ci*(SWEeb)*TsF*row/1000; %%  Snowpack Cold Content [J °C/m^2 K]
+    dQ = Rn + Qv + Qfm - H - QE -G ;   % [W/m^2]  Variation Heat in the Snowpack
+    % dQ= sign(dQ)*min([abs(dQ),abs(Gsno_max)]);
+    % ci_phys=ci;
+    % ci_stab=
+    dTs = (1000*dQ*dt)/(ci*(SWEeb)*row); %% Variation temperature in the snowpack [ï¿½C]
+    TsF = Tstm1 + dTs ; %%  Temperature Snowpack [ï¿½C]
+    Qcc =ci*(SWEeb)*TsF*row/1000; %%  Snowpack Cold Content [J ï¿½C/m^2 K]
     %%%%% MASS BALANCE -- TEMPERATURE UPDATE
     if Qcc <= 0;
         Sm1 =0 ; Sm2=0; % Snow melt [mm]
@@ -105,7 +124,7 @@ else
         In_SWE =  In_SWE - Sm2;
         %%%%%%%%%%%%%%%%%%%%%%%%%
         dQ2= Qcc/dt -  Lf*(Sm1+Sm2)*row/(1000*dt) ; %% [W/m^2] Energy Lost -- theroetically to increase TsF or G
-        %Qcc =0; % Snowpack Cold Content [J °C/m^2 K]
+        %Qcc =0; % Snowpack Cold Content [J ï¿½C/m^2 K]
     end
 end
 %%%
@@ -152,6 +171,33 @@ else
     end
 end
 end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% SNOW DEPTH AND DENSITY FUNCTION
 % References (Bras, 1990)  [Essery et al., 1999]
@@ -161,7 +207,7 @@ function[D,ros]=Snow_Depth(dt,Sm,row,Ts,Ta,Pr_sno,SWE,SWEtm1,Dtm1,rostm1,ros_max
 % dt = [s]
 % Sm snow melting
 %row % water density [kg/m^3]
-%Ta  % air temperature [°C]
+%Ta  % air temperature [ï¿½C]
 % Pr_sno [mm]
 % SWEtm1 [mm]
 % Dtm1 [m]
