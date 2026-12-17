@@ -13,10 +13,14 @@ dth=dt/3600; %% [h]
 %%%%
 %%% Transition at 65m in 200 yr (Cuffrey - Peterson 2010) %%%
 %%% Conversion rate: 0.0371 [mm/h]
+
+conv_years = 2; % How many years it would take to convert all of the snowpack into ice
+conv_rate = SWEtm1./(conv_years*365*24); % [mm w.e./h]
+
 %%%% Too abrupt transition
 if ros > ros_Ice_thr
     %NIce = SWEtm1;
-    NIce = min(SWEtm1,0.037*dth); %%[mm]
+    NIce = min(SWEtm1,conv_rate*dth); %%[mm]
 else
     NIce = 0;
 end

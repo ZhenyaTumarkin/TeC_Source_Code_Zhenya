@@ -260,7 +260,7 @@ if Csno == 1
 
 
             if SNDtm1<=min_SPD
-                Gsno = lan_sno*(Tstm1-Ticetm1(1))/max([SNDtm1, 0.01]); %%% [W m-2]
+                Gsno = lan_sno*(Tstm1-Ticetm1(1))/max([SNDtm1, 0.025]); %%% [W m-2]
                 Gsno_max =2093*(SWEtm1+In_SWEtm1)*(Tstm1-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
                 Gice_max =2093*(ICEtm1)*(Tstm1-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
             %     Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
@@ -276,7 +276,7 @@ if Csno == 1
                 ms_sno=length(Tdpsnowtm1);
                 Zs_sno= [0 exp([linspace(log(1000*hSTL),log(1000*SNDtm1),ms_sno)])]; 
                 hs_sno=diff(Zs_sno);
-                Gsno = lan_sno*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/[hs_sno(end)]; %%% [W m-2]
+                Gsno = lan_sno*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/max([hs_sno(end), 0.025]); %%% [W m-2]
                 Gsno_max =2093*(hs_sno(end)/SNDtm1 * SWEtm1 +In_SWEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
                 Gice_max =2093*(ICEtm1)*(Tdpsnowtm1(ms_sno)-Ticetm1(1))/dt; %%  Maximum Flux [W /m^2 ]
                 % Gsno= sign(Gsno)*min([abs(Gsno),abs(Gsno_max),abs(Gice_max)]);
