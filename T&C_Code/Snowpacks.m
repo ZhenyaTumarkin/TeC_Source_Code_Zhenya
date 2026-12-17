@@ -72,9 +72,9 @@ Pr_liq= Pr_liq*dth; %% [mm]
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 SWE = SWEtm1 + (Pr_sno*(1-(1-Csnow)*Cwat)- NIn_SWE + U_SWE) - ESN*dth;  %%% [mm] Snow Water Equivalent After Snow and Evaporation
 %%%%
-f_sp_wc_involved = 5./SWE ; f_sp_wc_involved(f_sp_wc_involved>1)=1;
-SP_wc_L = f_sp_wc_involved*SP_wctm1*(Tstm1 >= -0.01); %%% Snowpack Liquid in the snowpack [mm]
-SP_wc_F = f_sp_wc_involved*SP_wctm1*(Tstm1 < -0.01); %%% Snowpack Frozen in the snowpack [mm]
+% f_sp_wc_involved = 5./SWE ; f_sp_wc_involved(f_sp_wc_involved>1)=1;
+% SP_wc_L = f_sp_wc_involved*SP_wctm1*(Tstm1 >= -0.01); %%% Snowpack Liquid in the snowpack [mm]
+% SP_wc_F = f_sp_wc_involved*SP_wctm1*(Tstm1 < -0.01); %%% Snowpack Frozen in the snowpack [mm]
 
 
 %%%%%RECOMPUTE G, with guessed Ts
@@ -101,7 +101,8 @@ else
     %%%% ENERGY BALANCE
     C_add = 1.0e5;
     Q_inertia = C_add * (Ts - Tstm1) / dt;  % W/m^2
-    Qfm = (Ts < -0.01)*(row*(SP_wc_L/1000)*Lf/dt) - (Ts >= -0.01)*(row*(SP_wc_F/1000)*Lf/dt); %%% [W/m^2]  %% Freezing/Melting Water in the snowpack
+    % Qfm = (Ts < -0.01)*(row*(SP_wc_L/1000)*Lf/dt) - (Ts >= -0.01)*(row*(SP_wc_F/1000)*Lf/dt); %%% [W/m^2]  %% Freezing/Melting Water in the snowpack
+    Qfm=0;
     dQ = Rn + Qv + Qfm - H - QE -G ;   % [W/m^2]  Variation Heat in the Snowpack
     % dQ= sign(dQ)*min([abs(dQ),abs(Gsno_max)]);
     % ci_phys=ci;
@@ -129,14 +130,41 @@ else
 end
 %%%
 Sm = Sm1 + Sm2 ; %%% Snow melt intercepted and pack layer
+
+% 1. Liquid water AFTER this timestep's melt and rain, BEFORE drainage.
+rain_into_pack = Pr_liq * (1 - (1-Csnow)*Cwat ...
+                    - sum(Ccrown.*Cfol_H)*(1-dw_SNO));
+
+SP_wc = max(0, SP_wctm1) + Sm + rain_into_pack;
+% Retaining your existing convention that intercepted melt Sm2 reaches pack.
+
+% 2. Postcompute refreezing against the updated lumped snow temperature.
+mm_freeze = 0;
+if SWE > 0 && TsF < 0
+    cold_Jm2 = ci * SWEeb * (-TsF);       % J/m²
+    mm_freeze = min(SP_wc, cold_Jm2/Lf); % mm
+    Qfm = Lf * mm_freeze / dt;           % W/m²
+
+    SP_wc = SP_wc - mm_freeze;
+    SWE   = SWE   + mm_freeze;
+    TsF   = TsF   + Lf*mm_freeze/(ci*SWEeb);
+end
+
+
+
 %%% SNOW DEPTH AND DENSITY
 [D,ros]=Snow_Depth(dt,Sm1,row,Ts,Ta,Pr_sno,SWE,SWEtm1,Dtm1,rostm1,ros_max1,ros_max2); %%% Snow depth and Density
 %%%%%%%% LIQUID WATER SNOWPACK
 SP_wc_max = SWE*(0.03*(ros >= 200) + (ros < 200)*(0.03 +(0.1-0.03)*(200-ros)/200)); %% [] snow water retention factor [Belair 2003]
 %SP_wc_max=0;
-SP_wc =  SP_wctm1 + Sm + Pr_liq*(1 - (1-Csnow)*Cwat - sum(Ccrown.*Cfol_H)*(1-dw_SNO)); %% Snow Pack Water Content [mm]
-WR_SP = (SP_wc - SP_wc_max)*(SP_wc >= SP_wc_max); %% Water Released from Snowpack [mm]
-SP_wc =  SP_wc - WR_SP; %%[mm] %% Snow Pack Water Content [mm]
+% SP_wc =  SP_wctm1 + Sm + Pr_liq*(1 - (1-Csnow)*Cwat - sum(Ccrown.*Cfol_H)*(1-dw_SNO)); %% Snow Pack Water Content [mm]
+% WR_SP = (SP_wc - SP_wc_max)*(SP_wc >= SP_wc_max); %% Water Released from Snowpack [mm]
+% SP_wc =  SP_wc - WR_SP; %%[mm] %% Snow Pack Water Content [mm]
+
+
+%%%mass conserving scheme!
+WR_SP = max(0, SP_wc - SP_wc_max);
+SP_wc = SP_wc - WR_SP;
 %%%%%%%%%%%%%%%%%%%%%%%%%
 end
 %%%%%% CANOPY SNOW INTERCEPTION

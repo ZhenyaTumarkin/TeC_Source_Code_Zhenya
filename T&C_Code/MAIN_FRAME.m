@@ -258,7 +258,7 @@ OPT_STh = odeset('AbsTol',0.02);
 OPT_VegSnow = 1;
 OPT_SoilTemp = 1;
 OPT_FR_SOIL = 1; % whether you want soil freezing on or off. Mike found that it was causing problems for Maipo streamflow, so I turned it off
-OPT_min_SPD = 0.048; %% [m] minimum snow pack depth to have a multilayer snow 
+OPT_min_SPD = 0.096; %% [m] minimum snow pack depth to have a multilayer snow 
 %%%%
 if  not(exist('OPT_VCA','var'))
     OPT_VCA = 0;

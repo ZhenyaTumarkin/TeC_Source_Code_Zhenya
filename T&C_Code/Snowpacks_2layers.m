@@ -164,8 +164,8 @@ if SWE <= 0
     dQres = dQ2; 
 else
     %%%%%%%%%%
-    Qfm = (row*(SP_wc_L/1000)*Lf/dt) - (row*(SP_wc_F/1000)*Lf/dt); %%% [W/m^2]  %% Freezing/Melting Water in the snowpack
-    SWEeb= max(0.1,SWE+In_SWE-SWEteb); %%%[mm] Minumum snow-pack layer to compute energy budget temperature variations  
+    Qfm = 0; %%% [W/m^2]  %% Freezing/Melting Water in the snowpack
+    SWEeb= max(10,SWE+In_SWE-SWEteb); %%%[mm] Minumum snow-pack layer to compute energy budget temperature variations  
     SWEeb= min(2000,SWEeb); %%%[mm]  Maximum Snow for computing energy budget (no more than 2m)
     %SWEeb=SWE+In_SWE;
     %%%% ENERGY BALANCE
@@ -192,7 +192,39 @@ else
 end
 %%%
 dQ12 = dQ1+dQ2; 
-SWE =SWE -Sm1 - Sm_top;
+
+%%%%%%% refreezing scheme
+C_lower = ci * SWEeb * max(0, -Tsnow);  % J/m²
+dz_m = diff(Zs_sno)/1000;
+layer_mass = rostm1 .* dz_m;                 % kg/m²
+water = max(0, SP_wctm1) + Sm_top + Sm1 + Pr_liq;
+mm_freeze = 0;
+
+for i = 1:ms_sno
+    if water <= 0, break; end
+
+    capacity_mm = ci*layer_mass(i)*max(0,-Tdpsnow(i))/Lf;
+    frozen_here = min(water, capacity_mm);
+
+    water = water - frozen_here;
+    mm_freeze = mm_freeze + frozen_here;
+
+    if layer_mass(i) > 0
+        Tdpsnow(i) = min(0, Tdpsnow(i) ...
+            + Lf*frozen_here/(ci*layer_mass(i)));
+    end
+end
+
+% Synchronize the lumped diagnostic with its profile.
+
+Qfm = Lf*mm_freeze/dt;  % diagnostic mean flux, W/m²
+Tsnow = min(0, Tsnow + Qfm*dt/(ci*SWEeb));  % update the lumped temp too!
+SWE = SWE - Sm_top - Sm1 + mm_freeze;
+SP_wc = water - mm_freeze;
+
+
+
+
 dTsnow=Tsnow-sum(Tdpsnow.*diff(Zs_sno)/(1000*Dtm1));
 %%%
 Sm = Sm1 + Sm2 + Sm_top ; %%% Snow melt intercepted and pack layer
@@ -201,9 +233,14 @@ Sm = Sm1 + Sm2 + Sm_top ; %%% Snow melt intercepted and pack layer
 %%%%%%%% LIQUID WATER SNOWPACK
 SP_wc_max = SWE*(0.03*(ros >= 200) + (ros < 200)*(0.03 +(0.1-0.03)*(200-ros)/200)); %% [] snow water retention factor [Belair 2003]
 %SP_wc_max=0;
-SP_wc =  SP_wctm1 + Sm + Pr_liq*(1 - (1-Csnow)*Cwat - sum(Ccrown.*Cfol_H)*(1-dw_SNO)); %% Snow Pack Water Content [mm]
-WR_SP = (SP_wc - SP_wc_max)*(SP_wc >= SP_wc_max); %% Water Released from Snowpack [mm]
+% SP_wc =  SP_wctm1 + Sm + Pr_liq*(1 - (1-Csnow)*Cwat - sum(Ccrown.*Cfol_H)*(1-dw_SNO)); %% Snow Pack Water Content [mm]
+% WR_SP = (SP_wc - SP_wc_max)*(SP_wc >= SP_wc_max); %% Water Released from Snowpack [mm]
+% SP_wc =  SP_wc - WR_SP; %%[mm] %% Snow Pack Water Content [mm]
+
+WR_SP=max(0,SP_wc_max-SP_wc);
 SP_wc =  SP_wc - WR_SP; %%[mm] %% Snow Pack Water Content [mm]
+
+
 %%%%%%%%%%%%%%%%%%%%%%%%%
 end
 %%%%%% CANOPY SNOW INTERCEPTION
